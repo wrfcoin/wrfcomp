@@ -12,6 +12,9 @@ and simulated rewards. Historical scores alone earn nothing.
 The optional [live publication tools](docs/LIVE_DAILY.md) support testnet 888 commitments and archive
 verification. They are separate from the offline evaluation and do not pay forecasters.
 
+[Compare point forecasts offline](docs/POINT_COMPARISONS.md) for two model releases and a matched reference.
+The synthetic example covers temperature, dew point, wind and mean sea-level pressure by forecast lead.
+
 ## Design rules
 
 1. **Verification first.** Every forecast is graded by one harness (`wrfcomp.harness`) with proper scoring
