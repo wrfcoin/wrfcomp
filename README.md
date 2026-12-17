@@ -4,11 +4,13 @@
 judges every forecast the same way, the baselines a new forecast has to beat, quality control for citizen
 weather stations, and a paper-only payout ledger.
 
-Status (2026-11-24): the harness is locked at version 0.1.0. One candidate, `gefs-station-corrected`
-version 3 (NOAA GEFS corrected per station from recent verified errors), passes the promotion rule on 2024
-(all gates against both climatology and raw GEFS in 3 of 4 quarters). That result is **provisional** until
-the same, unchanged candidate passes an untouched 2023 confirmation period. Nothing here pays anyone or
-touches a chain.
+The harness is locked at version 0.1.0. The committed [v4 results](results/gefs-station-corrected-v4/summary.json)
+passed both references in all four quarters of 2024 and all four quarters of the 2023 confirmation period.
+Use the [forecast leaderboard](docs/LEADERBOARD.md) to compare individual forecasts, ensemble contribution
+and simulated rewards. Historical scores alone earn nothing.
+
+The optional [live publication tools](docs/LIVE_DAILY.md) support testnet 888 commitments and archive
+verification. They are separate from the offline evaluation and do not pay forecasters.
 
 ## Design rules
 
