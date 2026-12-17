@@ -1,0 +1,14 @@
+{
+  "baseline_tenths_c": {
+    "KDIJ": 150,
+    "KEYW": 250
+  },
+  "collection_minute": 30,
+  "observer": "sky",
+  "participants": [
+    "cloud",
+    "drizzle"
+  ],
+  "round_id": "demo-3",
+  "target_utc": "2024-02-03T12:00:00Z"
+}

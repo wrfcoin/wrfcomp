@@ -1,0 +1,15 @@
+{
+  "baseline_tenths_c": {
+    "KDIJ": 150,
+    "KEYW": 250
+  },
+  "collection_minute": 30,
+  "observer": "sky",
+  "participants": [
+    "lake",
+    "hill",
+    "vale"
+  ],
+  "round_id": "demo-2",
+  "target_utc": "2024-02-02T12:00:00Z"
+}
