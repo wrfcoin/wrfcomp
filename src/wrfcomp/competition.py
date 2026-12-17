@@ -71,6 +71,8 @@ class _Strict(BaseModel):
 class Rules(_Strict):
     round_id: Alias
     target_utc: str
+    observer: Alias
+    collection_minute: int = Field(ge=16, le=119)
     participants: list[Alias] = Field(min_length=2, max_length=100)
     baseline_tenths_c: Temperatures = Field(min_length=1, max_length=500)
 
@@ -89,6 +91,8 @@ class Rules(_Strict):
     def check(self) -> None:
         if self.target.strftime("%Y-%m-%dT%H:00:00Z") != self.target_utc:
             raise ValueError("target must be a full UTC hour")
+        if self.observer in self.participants:
+            raise ValueError("observer must be independent")
         if len(set(self.participants)) != len(self.participants):
             raise ValueError("duplicate participant")
         with Path(metar.__file__).with_name("stations_icao.csv").open(encoding="utf-8") as f:
@@ -237,14 +241,30 @@ def _truth(rules: Rules, data: dict) -> tuple[dict[str, int], dict[str, int]]:
     ):
         raise ValueError("expected an archived NOAA METAR fetch")
     start, end = _time(data["started_at"]), _time(data["completed_at"])
-    if not rules.target + WINDOW < start <= end <= min(_now(), rules.target + timedelta(hours=2)):
+    planned = rules.target + timedelta(minutes=rules.collection_minute)
+    if not planned <= start < planned + timedelta(minutes=1):
+        raise ValueError("archive outside the announced collection minute")
+    if not start <= end <= min(_now(), rules.target + timedelta(hours=2)):
         raise ValueError("observation archive outside verification window")
+    hours = data.get("hours")
+    # Requests may be batched. Even the last request must reach the earliest
+    # admissible observation, so use the completion time conservatively.
+    if (
+        type(hours) is not int
+        or not 1 <= hours <= metar.MAX_HOURS
+        or end - timedelta(hours=hours) > rules.target - WINDOW
+    ):
+        raise ValueError("missing or insufficient observation lookback")
     by_site = {s: {} for s in rules.baseline_tenths_c}
     for report in data["reports"]:
-        site = report["icaoId"]
-        if site not in by_site:
+        if not isinstance(report, dict):
             continue
-        stamp, raw = report["obsTime"], report["rawOb"]
+        site = report.get("icaoId")
+        if not isinstance(site, str) or site not in by_site:
+            continue
+        stamp, raw = report.get("obsTime"), report.get("rawOb")
+        if not raw or stamp is None:
+            continue
         if type(stamp) is not int or not isinstance(raw, str):
             raise ValueError("invalid observation")
         offset = stamp - int(rules.target.timestamp())
@@ -252,15 +272,27 @@ def _truth(rules: Rules, data: dict) -> tuple[dict[str, int], dict[str, int]]:
             continue
         if not re.match(rf"^(?:METAR |SPECI )?(?:COR )?{re.escape(site)} ", raw):
             raise ValueError("airport does not match raw report")
-        metar.report_time(report)  # Cross-check raw DDHHMMZ with obsTime.
-        by_site[site][offset] = metar.decode(raw)["t2m"]  # Last correction wins.
+        metar.report_time(report)
+        corrected = "COR" in raw.split(" RMK ", 1)[0].split()
+        temp = metar.decode(raw)["t2m"]
+        value = round((temp - 273.15) * 10) if math.isfinite(temp) else None
+        by_site[site].setdefault(offset, {}).setdefault(corrected, set()).add(value)
     truth, offsets = {}, {}
-    for site, readings in sorted(by_site.items()):
-        valid = [t for t, temp in readings.items() if math.isfinite(temp)]
+    for site, reports in sorted(by_site.items()):
+        valid = {}
+        for offset, versions in reports.items():
+            # A correction supersedes the original even if it withdrew the
+            # temperature. Do not let archive order decide conflicting reports.
+            values = versions[max(versions)]
+            if len(values) != 1:
+                raise ValueError(f"conflicting temperatures for {site}")
+            (value,) = values
+            if value is not None:
+                valid[offset] = value
         if not valid:
             raise ValueError(f"no matching temperature for {site}")
         nearest = min(valid, key=lambda t: (abs(t), t))
-        truth[site] = round((readings[nearest] - 273.15) * 10)
+        truth[site] = valid[nearest]
         offsets[site] = nearest
     return truth, offsets
 
@@ -318,8 +350,10 @@ def _board(record: Round, truth: dict[str, int]) -> dict:
     }
 
 
-def score(bundle: Path, archive: Path, seal_sha256: str, truth_sha256: str) -> dict:
+def score(bundle: Path, archive: Path, seal_sha256: str, truth_sha256: str, round_sha256: str) -> dict:
     record = _sealed(bundle, seal_sha256)
+    if record.rules.digest != round_sha256:
+        raise ValueError("round differs from witnessed rules")
     truth, offsets = _truth(record.rules, _read(archive, truth_sha256))
     return {
         "version": VERSION,
@@ -327,12 +361,34 @@ def score(bundle: Path, archive: Path, seal_sha256: str, truth_sha256: str) -> d
         "round_sha256": record.rules.digest,
         "round_id": record.rules.round_id,
         "target_utc": record.rules.target_utc,
+        "observer": record.rules.observer,
+        "collection_minute": record.rules.collection_minute,
         "seal_sha256": seal_sha256,
         "truth_sha256": truth_sha256,
         "truth_tenths_c": truth,
         "offset_seconds": offsets,
         **_board(record, truth),
     }
+
+
+def _print_table(report: dict) -> None:
+    """Display a replayed result without rounding any inputs to the allocation."""
+    width = max(12, *(len(r["participant"]) for r in report["rows"]))
+    print(f"VERIFIED replay | {report['round_id']} | {report['target_utc']}")
+    print(f"Baseline MAE {report['baseline_mae_c']:.2f} C | {report['pool_per_rule']} paper points per rule")
+    print(
+        f"{'Rank':>4} {'Participant':<{width}} {'MAE C':>7} {'Skill':>10}"
+        f" {'Best':>7} {'Individual':>11} {'Contribution':>13}"
+    )
+    for row in report["rows"]:
+        skill = "n/a" if row["skill"] is None else f"{row['skill']:.2%}"
+        p = row["points"]
+        print(
+            f"{row['rank']:>4} {row['participant']:<{width}} {row['mae_c']:>7.2f} {skill:>10} "
+            f"{p['best']:>7} {p['individual']:>11} {p['contribution']:>13}"
+        )
+    print("Unallocated: " + ", ".join(f"{k} {v}" for k, v in report["unallocated"].items()))
+    print("Missing: " + (", ".join(report["missing"]) or "none"))
 
 
 def main(argv: Sequence[str] | None = None) -> None:
@@ -354,6 +410,11 @@ def main(argv: Sequence[str] | None = None) -> None:
             command.add_argument("--seal-sha256", required=True)
         if name in {"score", "verify"}:
             command.add_argument("--truth-sha256", required=True)
+            command.add_argument("--round-sha256", required=True)
+        if name == "verify":
+            command.add_argument(
+                "--table", action="store_true", help="print verified standings instead of JSON"
+            )
     args = parser.parse_args(argv)
     try:
         match args.command:
@@ -368,10 +429,15 @@ def main(argv: Sequence[str] | None = None) -> None:
             case "check-entry":
                 answer = check_entry(args.bundle, args.entry, args.receipt, args.seal_sha256)
             case "score" | "verify":
-                answer = score(args.bundle, args.archive, args.seal_sha256, args.truth_sha256)
+                answer = score(
+                    args.bundle, args.archive, args.seal_sha256, args.truth_sha256, args.round_sha256
+                )
                 if args.command == "verify":
                     if _encode(_read(args.result)) != _encode(answer):
                         raise ValueError("report differs from replay")
+                    if args.table:
+                        _print_table(answer)
+                        return
                     answer = {
                         "replay": "VERIFIED",
                         "seal_sha256": args.seal_sha256,

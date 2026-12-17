@@ -54,6 +54,8 @@ def contest(tmp_path, clock):
     rules = write(
         tmp_path / "rules.json",
         {
+            "observer": "witness",
+            "collection_minute": 30,
             "round_id": "trial-1",
             "target_utc": "2024-02-01T12:00:00Z",
             "participants": ["alice", "bob", "cam", "absent"],
@@ -124,8 +126,12 @@ def sealed(contest, clock, tmp_path):
     return path
 
 
+def _pin(sealed):
+    return game.Round.model_validate_json(sealed.read_bytes()).rules.digest
+
+
 def score(sealed, truth):
-    return game.score(sealed, truth, sha(sealed), sha(truth))
+    return game.score(sealed, truth, sha(sealed), sha(truth), _pin(sealed))
 
 
 def test_early_scoring_and_missing_truth_are_refused(sealed, tmp_path, clock):
@@ -161,13 +167,14 @@ def test_observation_time_ties_corrections_and_provenance(sealed, tmp_path):
         report("KDIJ", 10, -900),
         report("KEYW", 20),
     ]
+    reports[2]["rawOb"] = "METAR COR " + reports[2]["rawOb"]
     truth = weather(tmp_path, reports)
     result = score(sealed, truth)
     assert result["truth_tenths_c"] == {"KDIJ": 100, "KEYW": 200}
     with pytest.raises(ValueError):
-        game.score(sealed, truth, "0" * 64, sha(truth))
+        game.score(sealed, truth, "0" * 64, sha(truth), _pin(sealed))
     with pytest.raises(ValueError):
-        game.score(sealed, truth, sha(sealed), "0" * 64)
+        game.score(sealed, truth, sha(sealed), "0" * 64, _pin(sealed))
     reports[-1]["rawOb"] = reports[0]["rawOb"]
     with pytest.raises(ValueError):
         score(sealed, weather(tmp_path, reports))
@@ -175,7 +182,16 @@ def test_observation_time_ties_corrections_and_provenance(sealed, tmp_path):
 
 def test_cli_replay_and_changed_result(sealed, tmp_path, capsys):
     truth = weather(tmp_path)
-    args = [str(sealed), str(truth), "--seal-sha256", sha(sealed), "--truth-sha256", sha(truth)]
+    args = [
+        str(sealed),
+        str(truth),
+        "--seal-sha256",
+        sha(sealed),
+        "--truth-sha256",
+        sha(truth),
+        "--round-sha256",
+        _pin(sealed),
+    ]
     game.main(["score", *args])
     published = json.loads(capsys.readouterr().out)
     path = write(tmp_path / "published.json", published)
@@ -269,6 +285,8 @@ def test_all_cli_steps_with_separate_submission_files(tmp_path, clock, capsys):
     rules = write(
         tmp_path / "rules.json",
         {
+            "observer": "witness",
+            "collection_minute": 30,
             "round_id": "two-players",
             "participants": ["a", "b"],
             "target_utc": "2024-02-01T12:00:00Z",
@@ -288,7 +306,16 @@ def test_all_cli_steps_with_separate_submission_files(tmp_path, clock, capsys):
     pin = call("seal", db, bundle)
     clock[0] = TARGET + HOUR
     truth = weather(tmp_path)
-    args = [bundle, truth, "--seal-sha256", pin["seal_sha256"], "--truth-sha256", sha(truth)]
+    args = [
+        bundle,
+        truth,
+        "--seal-sha256",
+        pin["seal_sha256"],
+        "--truth-sha256",
+        sha(truth),
+        "--round-sha256",
+        description["round_sha256"],
+    ]
     result = call("score", *args)
     assert set(result["rows"][0]["points"].values()) == {10000}
     assert set(result["rows"][1]["points"].values()) == {0}
@@ -318,7 +345,17 @@ def test_no_partial_board_when_observations_are_missing(sealed, tmp_path, capsys
     truth = weather(tmp_path, [report("KDIJ", 10)])
     with pytest.raises(SystemExit) as stopped:
         game.main(
-            ["score", str(sealed), str(truth), "--seal-sha256", sha(sealed), "--truth-sha256", sha(truth)]
+            [
+                "score",
+                str(sealed),
+                str(truth),
+                "--seal-sha256",
+                sha(sealed),
+                "--truth-sha256",
+                sha(truth),
+                "--round-sha256",
+                _pin(sealed),
+            ]
         )
     assert stopped.value.code == 2
     assert capsys.readouterr().out == ""
@@ -339,3 +376,216 @@ def test_seal_recovery_does_not_overwrite_or_change_receipts(contest, clock, tmp
     assert json.loads(reopened.read_bytes())["arrivals"]["alice"] == receipt["received_utc"]
     with pytest.raises(ValueError):
         submit("cam", 100, 200)
+
+
+def test_verified_table_is_only_shown_after_a_match(sealed, tmp_path, capsys):
+    truth = weather(tmp_path)
+    board = score(sealed, truth)
+    result = write(tmp_path / "board.json", board)
+    args = [
+        "verify",
+        str(sealed),
+        str(truth),
+        str(result),
+        "--seal-sha256",
+        sha(sealed),
+        "--truth-sha256",
+        sha(truth),
+        "--round-sha256",
+        _pin(sealed),
+        "--table",
+    ]
+    game.main(args)
+    output = capsys.readouterr().out
+    assert "VERIFIED" in output and "paper points" in output and "trial-1" in output
+    assert "Missing: absent" in output
+    assert "1 alice 1.00 80.00% 10000 4000 0" in " ".join(output.split())
+    assert "2 bob 2.00 60.00% 0 3000 8750" in " ".join(output.split())
+    board["rows"][0]["mae_c"] = 9
+    write(result, board)
+    with pytest.raises(SystemExit):
+        game.main(args)
+    assert capsys.readouterr().out == ""
+
+
+def test_parallel_recorder_requests_keep_every_accepted_entry(contest, clock, tmp_path):
+    from concurrent.futures import ThreadPoolExecutor
+
+    db, rules, _ = contest
+    entries = []
+    for i, name in enumerate(("alice", "bob", "alice", "cam")):
+        values = write(tmp_path / f"forecast-{i}", {"KDIJ": 100 + i, "KEYW": 200})
+        entry = write(tmp_path / f"entry-{i}", game.prepare(rules, name, values))
+        entries.append((name, entry))
+
+    def record(args):
+        try:
+            return game.submit(db, *args)
+        except ValueError as exc:
+            assert "already submitted" in str(exc)
+            return None
+
+    with ThreadPoolExecutor(4) as executor:
+        receipts = list(executor.map(record, entries))
+    assert receipts.count(None) == 1
+    clock[0] = CUTOFF
+    path = tmp_path / "round.json"
+    digest = game.seal(db, path)
+    for (_, entry), receipt in zip(entries, receipts, strict=True):
+        if receipt is not None:
+            assert (
+                game.check_entry(path, entry, write(tmp_path / "proof", receipt), digest)["inclusion"]
+                == "VERIFIED"
+            )
+
+
+def test_baseline_can_be_beaten_without_improving_the_group(contest, clock, tmp_path):
+    db, _, submit = contest
+    submit("alice", 90, 190)
+    submit("bob", 110, 210)
+    submit("cam", 140, 240)
+    clock[0] = CUTOFF
+    path = tmp_path / "round.json"
+    game.seal(db, path)
+    clock[0] = TARGET + HOUR
+    result = score(path, weather(tmp_path))
+    cam = result["rows"][2]
+    assert cam["participant"] == "cam" and cam["mae_c"] == 4
+    assert cam["skill"] == pytest.approx(0.2)
+    assert cam["contribution_c"] == pytest.approx(-4 / 3)
+    assert cam["points"]["contribution"] == 0
+    assert cam["points"]["individual"] > 0
+
+
+def test_rule_validation_and_late_open(tmp_path, clock):
+    rules = {
+        "observer": "witness",
+        "collection_minute": 30,
+        "round_id": "test",
+        "participants": ["a", "b"],
+        "target_utc": "2024-02-01T12:00:00Z",
+        "baseline_tenths_c": {"KDIJ": 10},
+    }
+    db = tmp_path / "new.sqlite"
+    for override in [
+        {"participants": ["a", "a"]},
+        {"participants": ["a"]},
+        {"target_utc": "2024-02-01T12:10:00Z"},
+        {"baseline_tenths_c": {"ZZZZ": 10}},
+        {"baseline_tenths_c": {"KDIJ": 0.0}},
+        {"pool": 12},
+    ]:
+        with pytest.raises(ValueError):
+            game.open_round(db, write(tmp_path / "rules", rules | override))
+        assert not db.exists()
+    clock[0] = CUTOFF
+    with pytest.raises(ValueError):
+        game.open_round(db, write(tmp_path / "rules", rules))
+    assert not db.exists()
+
+
+def test_short_lookback_can_omit_nearest_observation(sealed, tmp_path, clock):
+    """A one-hour fetch at +65 minutes omits the -7 minute report."""
+    clock[0] = TARGET + 2 * HOUR
+    rules = game.Round.model_validate_json(sealed.read_bytes()).rules
+    rules = rules.model_copy(update={"collection_minute": 65})
+    reports = [report("KDIJ", 10, -420), report("KDIJ", 6, 720), report("KEYW", 20)]
+    data = json.loads(weather(tmp_path, reports).read_bytes())
+    data.update(started_at="20240201T130500.000000Z", completed_at="20240201T130600.000000Z")
+    assert game._truth(rules, data)[0]["KDIJ"] == 100
+    data.update(hours=1, reports=reports[1:])
+    with pytest.raises(ValueError, match="lookback"):
+        game._truth(rules, data)
+
+
+@pytest.mark.parametrize("hours", [None, 0, -1, False, "2", 49])
+def test_invalid_archive_hours_are_refused(sealed, tmp_path, hours):
+    data = json.loads(weather(tmp_path).read_bytes())
+    if hours is None:
+        del data["hours"]
+    else:
+        data["hours"] = hours
+    with pytest.raises(ValueError, match="lookback"):
+        score(sealed, write(tmp_path / "short", data))
+
+
+def test_same_time_corrections_are_order_independent(sealed, tmp_path):
+    original = report("KDIJ", 9)
+    corrected = report("KDIJ", 10)
+    corrected["rawOb"] = "METAR COR " + corrected["rawOb"]
+    for pair in ([corrected, original], [original, corrected]):
+        archive = weather(tmp_path, [*pair, report("KEYW", 20)])
+        assert score(sealed, archive)["truth_tenths_c"]["KDIJ"] == 100
+    with pytest.raises(ValueError, match="conflicting"):
+        score(sealed, weather(tmp_path, [original, report("KDIJ", 11), report("KEYW", 20)]))
+
+
+def test_predeclared_collection_time_is_enforced(sealed, tmp_path):
+    data = json.loads(weather(tmp_path).read_bytes())
+    data.update(started_at="20240201T124000.000000Z", completed_at="20240201T124100.000000Z")
+    with pytest.raises(ValueError):
+        score(sealed, write(tmp_path / "later", data))
+
+
+def test_collection_is_fixed_at_registration_and_cannot_outlast_the_window(sealed, tmp_path, clock):
+    truth = weather(tmp_path)
+    with pytest.raises(ValueError, match="witnessed rules"):
+        game.score(sealed, truth, sha(sealed), sha(truth), "0" * 64)
+    clock[0] = TARGET + 3 * HOUR
+    data = json.loads(truth.read_bytes())
+    data.update(hours=3, completed_at="20240201T140000.000001Z")
+    with pytest.raises(ValueError, match="outside verification"):
+        score(sealed, write(truth, data))
+    # A fetch began in time, but its last batch may no longer reach T-15.
+    data.update(hours=1, completed_at="20240201T124500.000001Z")
+    with pytest.raises(ValueError, match="lookback"):
+        score(sealed, write(truth, data))
+    data.update(completed_at="20240201T124500.000000Z")
+    assert score(sealed, write(truth, data))["collection_minute"] == 30
+
+
+def test_a_correction_can_withdraw_an_observation(sealed, tmp_path):
+    correction = report("KDIJ", 10)
+    correction["rawOb"] = "KDIJ 011200Z COR CLR"
+    reports = [
+        {},
+        {"icaoId": "KEYW", "rawOb": None},
+        correction,
+        report("KDIJ", 12),
+        report("KDIJ", 11, -60),
+        report("KEYW", 20),
+    ]
+    result = score(sealed, weather(tmp_path, reports))
+    assert result["truth_tenths_c"]["KDIJ"] == 110
+    assert result["offset_seconds"]["KDIJ"] == -60
+
+
+def test_uninvited_and_non_integer_forecasts_never_enter(contest, tmp_path):
+    db, rules, submit = contest
+    with pytest.raises(ValueError, match="participant"):
+        submit("outsider", 100, 200)
+    with pytest.raises(ValueError):
+        submit("alice", float("nan"), 200)
+    data = json.loads(rules.read_bytes())
+    for changed in [{"observer": "alice"}, {"collection_minute": 15}, {"collection_minute": 120}]:
+        with pytest.raises(ValueError):
+            game.open_round(tmp_path / "other.db", write(tmp_path / "bad", data | changed))
+
+
+def test_future_seal_is_refused(sealed, tmp_path, clock):
+    clock[0] = CUTOFF - US
+    with pytest.raises(ValueError, match="future"):
+        score(sealed, weather(tmp_path))
+
+
+def test_no_marginal_gain_means_no_contribution_awards(contest, clock, tmp_path):
+    db, _, submit = contest
+    submit("alice", 100, 200)
+    submit("bob", 100, 200)
+    clock[0] = CUTOFF
+    path = tmp_path / "frozen"
+    game.seal(db, path)
+    clock[0] = TARGET + HOUR
+    result = score(path, weather(tmp_path))
+    assert result["unallocated"]["contribution"] == 10000
+    assert all(row["points"]["best"] == 5000 for row in result["rows"])
