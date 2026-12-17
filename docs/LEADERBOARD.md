@@ -19,7 +19,7 @@ For example, in 2024 Q1 v4 had 26.94% skill versus 25.34% for v3 at six hours fo
 
 The JSON includes the reference and forecast digests, truth digest, pair and station counts, unrounded stored scores and the candidate's all-variable GEFS gate. The rank is based on the selected fair score alone. Promotion also requires the other gates and reference periods. Use the locked promotion check for that decision.
 
-The command reads the pinned GEFS card and the corresponding candidate comparisons from a trusted checkout. It checks the GEFS file digest against the reference inventory, compatible periods, versions, coverage and the two published loss ratios. It does not regenerate forecasts or independently certify the input data. There are no recorder receipts for these historical entries. Their status is `uncommitted`, rewards are zero, and ensemble and reward ranks are absent. No data is downloaded or published.
+The command reads the pinned GEFS card and the corresponding candidate comparisons from a trusted checkout. It checks the GEFS file digest against the reference inventory and each candidate file against its adjacent promotion verdict. It then checks compatible periods, versions, coverage and the two published loss ratios. It does not regenerate forecasts or independently certify the input data. There are no recorder receipts for these historical entries. Their status is `uncommitted`, rewards are zero, and ensemble and reward ranks are absent. No data is downloaded or published.
 
 ## Compare one paper settlement
 
@@ -40,7 +40,7 @@ for row in report["rows"]:
 | `contribution_rank` | `delta_crps` | Marginal contribution as calculated by the ledger |
 | `reward_rank` | `reward` | Positive paper payment after the existing rules and stake weighting |
 
-Only entries marked `eligible` by the ledger compete for these ranks. Other entries remain visible with their original status and any diagnostics or penalties. Missing scores have no rank. A zero payment has no reward rank. Exact ties share a rank and use the next occupied position (1, 1, 3). The display orders by individual rank, then participant ID. Scores are never rounded before ranking.
+Only entries marked `eligible` by the ledger compete for these ranks. Eligibility means admission to scoring. An eligible entrant with a negative composite score can be slashed and excluded from the final ensemble while still receiving skill and contribution ranks. In that case its contribution reflects the pool when it was evaluated, which can differ from the final pool. Other entries remain visible with their original status and any diagnostics or penalties. Missing scores have no rank. A zero payment has no reward rank. Exact ties share a rank and use the next occupied position (1, 1, 3). The display orders by individual rank, then participant ID. Scores are never rounded before ranking.
 
 The function copies the results, including stake, composite score, gross reward and slash. It neither reallocates the pool nor changes eligibility. The scorecard-only settlement approximates the ensemble with losses and cannot measure full ensemble diversity. Use the raw ensemble settlement to study that distinction.
 

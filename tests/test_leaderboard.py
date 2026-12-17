@@ -123,16 +123,42 @@ def test_corrupted_reference_cannot_supply_a_ranking(tmp_path):
         historical_board("2024-Q1", "t2m", 6, root=tmp_path)
 
 
-@pytest.mark.parametrize("change", ["truth", "sealed", "baseline", "count", "mask", "loss", "ecdf"])
+@pytest.mark.parametrize(
+    "change",
+    [
+        "truth",
+        "sealed",
+        "baseline",
+        "count",
+        "mask",
+        "loss",
+        "ecdf",
+        "model_id",
+        "model_version",
+        "n_stations",
+        "period_end",
+        "thresholds_sha256",
+        "harness_version",
+    ],
+)
 def test_incomparable_cards_are_refused(monkeypatch, change):
     from wrfcomp import leaderboard
 
-    load = leaderboard.load_scorecard
+    load = leaderboard._candidate
 
     def changed(path):
         card = load(path)
         if card.model_id != "gefs-station-corrected":
             return card
+        if change in {
+            "model_id",
+            "model_version",
+            "n_stations",
+            "period_end",
+            "thresholds_sha256",
+            "harness_version",
+        }:
+            return card.model_copy(update={change: None})
         if change in {"truth", "baseline"}:
             return card.model_copy(update={f"{change}_sha256": "0" * 64})
         if change == "sealed":
@@ -147,6 +173,41 @@ def test_incomparable_cards_are_refused(monkeypatch, change):
         card.metrics["t2m"]["6"] = metric.model_copy(update={field: getattr(metric, field) + 1})
         return card
 
-    monkeypatch.setattr(leaderboard, "load_scorecard", changed)
+    monkeypatch.setattr(leaderboard, "_candidate", changed)
     with pytest.raises(ValueError):
         historical_board("2024-Q1", "t2m", 6)
+
+
+@pytest.mark.parametrize("damage", ["changed", "missing", "duplicate", "wrong_digest"])
+def test_candidate_must_match_its_archived_verdict(tmp_path, damage):
+    from pathlib import Path
+    from shutil import copytree
+
+    copytree("experiments", tmp_path / "experiments")
+    root = Path("results/gefs-station-corrected-v3/2024")
+    (source,) = root.glob("promotion_2024-Q1_*")
+    folder = copytree(source, tmp_path / source)
+    other = Path("results/gefs-station-corrected-v4/2024")
+    copytree(other, tmp_path / other)
+    if damage == "duplicate":
+        copytree(folder, folder.with_name(folder.name + "_extra"))
+    elif damage == "missing":
+        (folder / "verdict.json").unlink()
+    elif damage == "wrong_digest":
+        verdict = folder / "verdict.json"
+        data = json.loads(verdict.read_bytes())
+        data["scorecards"]["candidate_vs_noaa-gefs.json"] = "0" * 64
+        verdict.write_text(json.dumps(data), encoding="utf-8")
+    else:
+        with (folder / "candidate_vs_noaa-gefs.json").open("ab") as f:
+            f.write(b"\n")
+    with pytest.raises((ValueError, FileNotFoundError), match="digest mismatch|expected one|verdict.json"):
+        historical_board("2024-Q1", "t2m", 6, root=tmp_path)
+
+
+@pytest.mark.parametrize("value", [float("nan"), float("inf"), -float("inf")])
+def test_nonfinite_skill_cannot_be_ranked(value):
+    settlement = _competition()
+    first, *rest = settlement.payouts
+    with pytest.raises(ValueError, match="non-finite"):
+        settlement_board(replace(settlement, payouts=(replace(first, crpss=value), *rest)))

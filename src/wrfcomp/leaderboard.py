@@ -11,7 +11,7 @@ from dataclasses import asdict
 from pathlib import Path
 
 from wrfcomp.harness.schemas import Scorecard
-from wrfcomp.pofs_shadow import ComputePoolSettlement, load_scorecard
+from wrfcomp.pofs_shadow import ComputePoolSettlement
 
 QUARTERS = tuple(f"{year}-Q{q}" for year in (2023, 2024) for q in range(1, 5))
 MODELS = {"v3": ("gefs-station-corrected", "3"), "v4": ("gefs-station-corrected-own", "1")}
@@ -103,6 +103,14 @@ def _comparison(card: Scorecard, reference: Scorecard, variable: str, lead: int)
     return {"crpss": metric.crpss_vs_baseline, "crpss_ecdf": metric.crpss_vs_baseline_ecdf}
 
 
+def _candidate(path: Path) -> Scorecard:
+    verdict = json.loads(path.with_name("verdict.json").read_text(encoding="utf-8"))
+    raw = path.read_bytes()
+    if hashlib.sha256(raw).hexdigest() != verdict["scorecards"][path.name]:
+        raise ValueError(f"{path.parent.name}: candidate digest mismatch")
+    return Scorecard.model_validate_json(raw)
+
+
 def historical_board(quarter: str, variable: str, lead: int, *, root: Path = Path(".")) -> dict:
     """Compare the two archived models on a single field, quarter and lead. No receipts inferred."""
     if quarter not in QUARTERS:
@@ -122,7 +130,7 @@ def historical_board(quarter: str, variable: str, lead: int, *, root: Path = Pat
         paths = list(folder.glob(f"promotion_{quarter}_*/candidate_vs_noaa-gefs.json"))
         if len(paths) != 1:
             raise ValueError(f"{quarter} {model}: expected one GEFS comparison, found {len(paths)}")
-        card = load_scorecard(paths[0])
+        card = _candidate(paths[0])
         if (card.model_id, card.model_version) != identity:
             raise ValueError(f"{quarter} {model}: unexpected candidate identity")
         rows.append(
