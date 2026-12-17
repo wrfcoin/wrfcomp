@@ -1,0 +1,18 @@
+{
+  "completed_at": "20240201T123100.000000Z",
+  "hours": 3,
+  "reports": [
+    {
+      "icaoId": "KDIJ",
+      "obsTime": 1706788800,
+      "rawOb": "KDIJ 011200Z CLR 10/01"
+    },
+    {
+      "icaoId": "KEYW",
+      "obsTime": 1706788800,
+      "rawOb": "KEYW 011200Z CLR 20/01"
+    }
+  ],
+  "source": "https://aviationweather.gov/api/data/metar",
+  "started_at": "20240201T123000.000000Z"
+}

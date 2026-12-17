@@ -1,0 +1,18 @@
+{
+  "declaration": {
+    "manual_edit": false,
+    "method": {
+      "name": "breeze",
+      "release": "1.0",
+      "sha256": "49df3e4878a74f22af3dace2b28b5568c98759e69b10de460392518a4bb29834"
+    },
+    "person": "reed"
+  },
+  "receipt": {
+    "entry_sha256": "b8b3cea6dddc350b0cf83fc592e1b137c797501d589a29ea7bc9a97a8adf87f6",
+    "participant": "hill",
+    "received_utc": "20240202T050100.000000Z",
+    "round_sha256": "726e9b6a03a5f74f94ccb35e2f76ea64a07d010e70d303b176c138c99c0fa384"
+  },
+  "schema": "wrfcomp-attribution-v1"
+}

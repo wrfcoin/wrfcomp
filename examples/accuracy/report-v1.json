@@ -1,0 +1,225 @@
+{
+  "manifest_sha256": "cabd6fa47be9b87f2e603c4b1f2659d7bab35f735aecf330ceb21f8d6441fd80",
+  "methods": [
+    {
+      "held": 1,
+      "method": {
+        "name": "breeze",
+        "release": "1.0",
+        "sha256": "49df3e4878a74f22af3dace2b28b5568c98759e69b10de460392518a4bb29834"
+      },
+      "metrics": {
+        "baseline_mae_c": 5.0,
+        "bias_c": 1.0,
+        "mae_c": 1.0,
+        "matched_cases": 2,
+        "points": {
+          "best": 10000,
+          "contribution": 5000,
+          "individual": 7272
+        },
+        "skill": 0.8
+      },
+      "scored": 1
+    },
+    {
+      "held": 1,
+      "method": {
+        "name": "breeze",
+        "release": "2.0",
+        "sha256": "aa6c02616225a3ae70759dc72027ea70d4a2b00f97c0b8a7dcd04f167e3b46c9"
+      },
+      "metrics": null,
+      "scored": 0
+    }
+  ],
+  "people": [
+    {
+      "held": 0,
+      "metrics": {
+        "baseline_mae_c": 5.0,
+        "bias_c": -2.0,
+        "mae_c": 2.0,
+        "matched_cases": 2,
+        "points": {
+          "best": 0,
+          "contribution": 5000,
+          "individual": 2727
+        },
+        "skill": 0.6
+      },
+      "person": "fern",
+      "scored": 1
+    },
+    {
+      "held": 1,
+      "metrics": {
+        "baseline_mae_c": 5.0,
+        "bias_c": 1.0,
+        "mae_c": 1.0,
+        "matched_cases": 2,
+        "points": {
+          "best": 5000,
+          "contribution": 2500,
+          "individual": 3636
+        },
+        "skill": 0.8
+      },
+      "person": "iris",
+      "scored": 1
+    },
+    {
+      "held": 1,
+      "metrics": {
+        "baseline_mae_c": 5.0,
+        "bias_c": 1.0,
+        "mae_c": 1.0,
+        "matched_cases": 2,
+        "points": {
+          "best": 5000,
+          "contribution": 2500,
+          "individual": 3636
+        },
+        "skill": 0.8
+      },
+      "person": "reed",
+      "scored": 1
+    }
+  ],
+  "rounds": [
+    {
+      "deadline_utc": "2024-02-01T06:00:00Z",
+      "entries": [
+        {
+          "alias": "north",
+          "manual_edit": false,
+          "method": {
+            "name": "breeze",
+            "release": "1.0",
+            "sha256": "49df3e4878a74f22af3dace2b28b5568c98759e69b10de460392518a4bb29834"
+          },
+          "metrics": {
+            "baseline_mae_c": 5.0,
+            "bias_c": 1.0,
+            "mae_c": 1.0,
+            "matched_cases": 2,
+            "points": {
+              "best": 5000,
+              "contribution": 2500,
+              "individual": 3636
+            },
+            "skill": 0.8
+          },
+          "person": "iris",
+          "status": "scored"
+        },
+        {
+          "alias": "south",
+          "manual_edit": false,
+          "method": {
+            "name": "breeze",
+            "release": "1.0",
+            "sha256": "49df3e4878a74f22af3dace2b28b5568c98759e69b10de460392518a4bb29834"
+          },
+          "metrics": {
+            "baseline_mae_c": 5.0,
+            "bias_c": 1.0,
+            "mae_c": 1.0,
+            "matched_cases": 2,
+            "points": {
+              "best": 5000,
+              "contribution": 2500,
+              "individual": 3636
+            },
+            "skill": 0.8
+          },
+          "person": "reed",
+          "status": "scored"
+        },
+        {
+          "alias": "west",
+          "manual_edit": true,
+          "method": {
+            "name": "breeze",
+            "release": "1.0",
+            "sha256": "49df3e4878a74f22af3dace2b28b5568c98759e69b10de460392518a4bb29834"
+          },
+          "metrics": {
+            "baseline_mae_c": 5.0,
+            "bias_c": -2.0,
+            "mae_c": 2.0,
+            "matched_cases": 2,
+            "points": {
+              "best": 0,
+              "contribution": 5000,
+              "individual": 2727
+            },
+            "skill": 0.6
+          },
+          "person": "fern",
+          "status": "scored"
+        }
+      ],
+      "reason": null,
+      "round_id": "demo-1",
+      "round_sha256": "9f71c18511190ac8d32288610c42f655b2c59e8334730f3099d203a496be1197",
+      "seal_sha256": "23a9d45267d62c7f0cea49d0ce1f6d107f0bb6471f388a1ed9b8df547894d43c",
+      "status": "scored",
+      "target_utc": "2024-02-01T12:00:00Z",
+      "truth_sha256": "2ee275a6c4064d6a84695b612d61f5a7d1b13abd3c55f14d42b4e8c8a10a84f2",
+      "unallocated": {
+        "best": 0,
+        "contribution": 0,
+        "individual": 1
+      }
+    },
+    {
+      "deadline_utc": "2024-02-02T06:00:00Z",
+      "entries": [
+        {
+          "alias": "hill",
+          "manual_edit": false,
+          "method": {
+            "name": "breeze",
+            "release": "1.0",
+            "sha256": "49df3e4878a74f22af3dace2b28b5568c98759e69b10de460392518a4bb29834"
+          },
+          "metrics": null,
+          "person": "reed",
+          "status": "held"
+        },
+        {
+          "alias": "lake",
+          "manual_edit": false,
+          "method": {
+            "name": "breeze",
+            "release": "2.0",
+            "sha256": "aa6c02616225a3ae70759dc72027ea70d4a2b00f97c0b8a7dcd04f167e3b46c9"
+          },
+          "metrics": null,
+          "person": "iris",
+          "status": "held"
+        },
+        {
+          "alias": "vale",
+          "manual_edit": null,
+          "method": null,
+          "metrics": null,
+          "person": null,
+          "status": "missed"
+        }
+      ],
+      "reason": "missing-observations",
+      "round_id": "demo-2",
+      "round_sha256": "726e9b6a03a5f74f94ccb35e2f76ea64a07d010e70d303b176c138c99c0fa384",
+      "seal_sha256": "4137cb4e686fa0591ce96289d1a26a0b3ec65eabfe2b4e7ab582e26b8ff6b961",
+      "status": "held",
+      "target_utc": "2024-02-02T12:00:00Z",
+      "truth_sha256": null,
+      "unallocated": null
+    }
+  ],
+  "schema": "wrfcomp-accuracy-v1",
+  "source": "synthetic",
+  "units": "simulated points"
+}

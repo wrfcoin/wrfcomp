@@ -1,0 +1,18 @@
+{
+  "declaration": {
+    "manual_edit": false,
+    "method": {
+      "name": "breeze",
+      "release": "2.0",
+      "sha256": "aa6c02616225a3ae70759dc72027ea70d4a2b00f97c0b8a7dcd04f167e3b46c9"
+    },
+    "person": "iris"
+  },
+  "receipt": {
+    "entry_sha256": "ed72474fb040819e978f9651325109831f91c919c86a54b8542faf3118c613d7",
+    "participant": "lake",
+    "received_utc": "20240202T050000.000000Z",
+    "round_sha256": "726e9b6a03a5f74f94ccb35e2f76ea64a07d010e70d303b176c138c99c0fa384"
+  },
+  "schema": "wrfcomp-attribution-v1"
+}

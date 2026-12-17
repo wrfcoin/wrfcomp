@@ -97,3 +97,5 @@ Weights use exact arithmetic before whole-point allocations are rounded down. Th
 For a rehearsal with no real forecasts, run `uv run --locked --extra dev python -P -m pytest -q tests/test_competition.py`. The tests create synthetic data inside temporary test directories and drive the same recorder, decoder and replay checks. No test result is evidence of real weather performance.
 
 The pilot assumes distinct invited people, one entry each. It has no automated independence, public-model copy or stake checks. It does not evaluate forecast spreads, extremes or statistical significance. Never present pilot points as ensemble promotion, the production reward formula or an actual payout.
+
+For optional attribution, read [Replay a series of six-hour temperature rounds](FORECAST_SERIES.md) before intake. It includes a synthetic two-round archive and a read-only summary command. Existing receipts remain valid without attribution.

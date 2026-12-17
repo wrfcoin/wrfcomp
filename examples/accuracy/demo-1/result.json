@@ -1,0 +1,87 @@
+{
+  "baseline_mae_c": 5.0,
+  "collection_minute": 30,
+  "ensemble_mae_c": 0.0,
+  "missing": [],
+  "observer": "sky",
+  "offset_seconds": {
+    "KDIJ": 0,
+    "KEYW": 0
+  },
+  "pool_per_rule": 10000,
+  "round_id": "demo-1",
+  "round_sha256": "9f71c18511190ac8d32288610c42f655b2c59e8334730f3099d203a496be1197",
+  "rows": [
+    {
+      "beats_baseline": true,
+      "contribution_c": 0.5,
+      "entry_sha256": "1f3aa703d2f90bda61756fedd7fa1e10367630e4fc0b70102ba8a45de51e5826",
+      "errors_tenths_c": {
+        "KDIJ": 10,
+        "KEYW": 10
+      },
+      "mae_c": 1.0,
+      "participant": "north",
+      "points": {
+        "best": 5000,
+        "contribution": 2500,
+        "individual": 3636
+      },
+      "rank": 1,
+      "received_utc": "20240201T050000.000000Z",
+      "skill": 0.8
+    },
+    {
+      "beats_baseline": true,
+      "contribution_c": 0.5,
+      "entry_sha256": "348df2258e9d6af9977829f252120bbe6b674a1f5cf3031749f0aa395c932e89",
+      "errors_tenths_c": {
+        "KDIJ": 10,
+        "KEYW": 10
+      },
+      "mae_c": 1.0,
+      "participant": "south",
+      "points": {
+        "best": 5000,
+        "contribution": 2500,
+        "individual": 3636
+      },
+      "rank": 1,
+      "received_utc": "20240201T050100.000000Z",
+      "skill": 0.8
+    },
+    {
+      "beats_baseline": true,
+      "contribution_c": 1.0,
+      "entry_sha256": "0bb8618384c4e76706a743ec0ec0871f72f6f517fc8c5fe16410eaf9811d1893",
+      "errors_tenths_c": {
+        "KDIJ": -20,
+        "KEYW": -20
+      },
+      "mae_c": 2.0,
+      "participant": "west",
+      "points": {
+        "best": 0,
+        "contribution": 5000,
+        "individual": 2727
+      },
+      "rank": 3,
+      "received_utc": "20240201T050200.000000Z",
+      "skill": 0.6
+    }
+  ],
+  "seal_sha256": "23a9d45267d62c7f0cea49d0ce1f6d107f0bb6471f388a1ed9b8df547894d43c",
+  "target_utc": "2024-02-01T12:00:00Z",
+  "truth_sha256": "2ee275a6c4064d6a84695b612d61f5a7d1b13abd3c55f14d42b4e8c8a10a84f2",
+  "truth_tenths_c": {
+    "KDIJ": 100,
+    "KEYW": 200
+  },
+  "unallocated": {
+    "best": 0,
+    "contribution": 0,
+    "individual": 1
+  },
+  "units": "paper points",
+  "version": "wrfcomp-temperature-pilot-v1"
+}
