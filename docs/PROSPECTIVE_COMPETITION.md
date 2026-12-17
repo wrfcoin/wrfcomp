@@ -99,3 +99,5 @@ For a rehearsal with no real forecasts, run `uv run --locked --extra dev python 
 The pilot assumes distinct invited people, one entry each. It has no automated independence, public-model copy or stake checks. It does not evaluate forecast spreads, extremes or statistical significance. Never present pilot points as ensemble promotion, the production reward formula or an actual payout.
 
 For optional attribution, read [Replay a series of six-hour temperature rounds](FORECAST_SERIES.md) before intake. It includes a synthetic two-round archive and a read-only summary command. Existing receipts remain valid without attribution.
+
+For read-only discovery, [export a public round catalog](ROUND_CATALOG.md). It lists invitation-only intake and verified closed report availability without exposing the roster or forecasts.
