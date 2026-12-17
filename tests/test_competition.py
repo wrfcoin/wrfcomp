@@ -204,6 +204,29 @@ def test_cli_replay_and_changed_result(sealed, tmp_path, capsys):
     assert e.value.code != 0
 
 
+@pytest.mark.parametrize(
+    ("field", "value", "error"),
+    [
+        ("rawOb", "KDIJ 011201Z CLR 10/01", "report time does not match"),
+        ("rawOb", "KEYW 011200Z CLR 10/01", "airport does not match"),
+        ("obsTime", TARGET.timestamp(), "invalid observation"),
+    ],
+)
+def test_report_checks_are_independent(sealed, tmp_path, field, value, error):
+    candidate = report("KDIJ", 10)
+    candidate[field] = value
+    with pytest.raises(ValueError, match=error):
+        score(sealed, weather(tmp_path, [candidate, report("KEYW", 20)]))
+
+
+def test_receipt_one_microsecond_before_opening_is_refused(sealed, tmp_path):
+    data = json.loads(sealed.read_bytes())
+    assert data["opened"] == "20240201T050000.000000Z"
+    data["arrivals"]["alice"] = "20240201T045959.999999Z"
+    with pytest.raises(ValueError, match="invalid submission time"):
+        score(write(tmp_path / "early.json", data), weather(tmp_path))
+
+
 def test_sealed_receipts_revalidate_even_with_replacement_file_hashes(sealed, tmp_path):
     truth = weather(tmp_path)
     for key, change in (
