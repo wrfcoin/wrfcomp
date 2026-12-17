@@ -174,25 +174,30 @@ def _transaction(db: Path):
         ((body,),) = conn.execute("SELECT body FROM contest").fetchall()
         record = Round.model_validate(json.loads(body, object_pairs_hook=_unique))
         record.check()
-        yield record
+        yield record, conn
         record.check()
         conn.execute("UPDATE contest SET body=?", (_encode(record.model_dump()),))
 
 
 def submit(db: Path, participant: str, entry_file: Path) -> dict:
     entry = Entry.model_validate(_read(entry_file))
-    with _transaction(db) as record:
-        entry.check(record.rules, participant)
-        if participant in record.entries:
-            if entry != record.entries[participant]:
-                raise ValueError("participant already submitted a different forecast")
-        else:
-            now = _now()
-            if record.sealed or now >= record.rules.deadline:
-                raise ValueError("submission deadline has passed")
-            record.entries[participant] = entry
-            record.arrivals[participant] = _stamp(now)
-        return _receipt(record, participant)
+    with _transaction(db) as (record, _):
+        return _accept(record, participant, entry)
+
+
+def _accept(record: Round, participant: str, entry: Entry) -> dict:
+    """Apply first-entry rules inside the recorder's write transaction."""
+    entry.check(record.rules, participant)
+    if participant in record.entries:
+        if entry != record.entries[participant]:
+            raise ValueError("participant already submitted a different forecast")
+    else:
+        now = _now()
+        if record.sealed or now >= record.rules.deadline:
+            raise ValueError("submission deadline has passed")
+        record.entries[participant] = entry
+        record.arrivals[participant] = _stamp(now)
+    return _receipt(record, participant)
 
 
 def _receipt(record: Round, participant: str) -> dict:
@@ -224,7 +229,7 @@ def check_entry(bundle: Path, entry_file: Path, receipt: Path, seal_sha256: str)
 
 def seal(db: Path, output: Path) -> str:
     """Persist first, so re-export after an interrupted write preserves the original seal."""
-    with _transaction(db) as record:
+    with _transaction(db) as (record, _):
         if record.sealed is None:
             record.sealed = _stamp(_now())
         body = _encode(record.model_dump())

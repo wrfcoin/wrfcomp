@@ -1,0 +1,18 @@
+{
+  "declaration": {
+    "manual_edit": true,
+    "method": {
+      "name": "breeze",
+      "release": "1.0",
+      "sha256": "49df3e4878a74f22af3dace2b28b5568c98759e69b10de460392518a4bb29834"
+    },
+    "person": "fern"
+  },
+  "receipt": {
+    "entry_sha256": "0bb8618384c4e76706a743ec0ec0871f72f6f517fc8c5fe16410eaf9811d1893",
+    "participant": "west",
+    "received_utc": "20240201T050200.000000Z",
+    "round_sha256": "9f71c18511190ac8d32288610c42f655b2c59e8334730f3099d203a496be1197"
+  },
+  "schema": "wrfcomp-attribution-v1"
+}
