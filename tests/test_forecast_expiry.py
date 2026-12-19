@@ -3,10 +3,10 @@
 from dataclasses import replace
 
 import pytest
-
 from test_forecast_pool import pin, setup
+
 from wrfcomp.forecast_expiry import Clock, Grade, settle, windows
-from wrfcomp.forecast_pool import Terms, TIERS
+from wrfcomp.forecast_pool import TIERS, Terms
 
 T = 12 * 3600
 CLOSE = T + 1800
