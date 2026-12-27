@@ -24,6 +24,9 @@ jobs:
         os: [macos-latest, windows-latest]
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12' # the lock check needs 3.11 or newer; the runners differ
       - name: Harness lock, tree and dependency pins
         run: python3 -P scripts/harness_lock.py check
       - uses: astral-sh/setup-uv@v5
